@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use uuid::Uuid;
 use validator::Validate;
 
@@ -32,18 +31,6 @@ fn validate_size_bytes(size_bytes: i64) -> Result<(), validator::ValidationError
         return Err(validator::ValidationError::new("file_too_large"));
     }
     Ok(())
-}
-
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone)]
-pub struct VideoAnalysis {
-    pub id: Uuid,
-    pub s3_key: String,
-    pub original_file_name: String,
-    pub content_type: String,
-    pub size_bytes: i64,
-    pub status: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Validate)]
@@ -79,38 +66,17 @@ pub struct VideoAnalysisInitItemResponse {
 
 #[derive(Debug, Serialize, Clone)]
 pub struct VideoAnalysisItemResponse {
-    pub id: Uuid,
+    pub s3_key: String,
     pub original_file_name: String,
     pub content_type: String,
     pub size_bytes: i64,
-    pub status: String,
     pub video_url: String,
     pub video_url_expires_in_secs: u64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub last_modified: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Clone)]
 pub struct VideoAnalysisDeletedResponse {
-    pub id: Uuid,
-    pub original_file_name: String,
-    pub content_type: String,
-    pub size_bytes: i64,
-    pub status: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-impl From<VideoAnalysis> for VideoAnalysisDeletedResponse {
-    fn from(value: VideoAnalysis) -> Self {
-        Self {
-            id: value.id,
-            original_file_name: value.original_file_name,
-            content_type: value.content_type,
-            size_bytes: value.size_bytes,
-            status: value.status,
-            created_at: value.created_at,
-            updated_at: value.updated_at,
-        }
-    }
+    pub s3_key: String,
+    pub message: String,
 }

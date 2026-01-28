@@ -6,7 +6,7 @@ use actix_web::{
     web::{self},
 };
 use video_analysis_system::shared::json_config::json_config;
-use video_analysis_system::{Config, VideoAnalysisService, VideoS3Config, create_pool, handler};
+use video_analysis_system::{Config, VideoAnalysisService, VideoS3Config, handler};
 
 /// A helper function to create all required services
 async fn create_services() -> (Config, VideoS3Config, VideoAnalysisService) {
@@ -19,32 +19,16 @@ async fn create_services() -> (Config, VideoS3Config, VideoAnalysisService) {
     // Load Video S3 configuration
     let s3_config = VideoS3Config::from_env();
 
-    // Create database connection pool
-    let db_pool = match create_pool(&config.database_url).await {
-        Ok(pool) => pool,
+    // Create video analysis service (S3-only storage)
+    let video_analysis_service = match VideoAnalysisService::new(s3_config.clone()).await {
+        Ok(svc) => svc,
         Err(e) => {
-            eprintln!("Failed to create database pool: {e}");
-            eprintln!(
-                "Tip: if your Postgres requires TLS, set `DATABASE_URL` with `?sslmode=require`."
-            );
-            eprintln!(
-                "Tip: if you're using RDS, ensure the DB security group allows your current public IP."
-            );
+            eprintln!("Failed to create video analysis service: {e}");
             std::process::exit(1);
         }
     };
 
-    // Create video analysis service (direct-to-S3 presigned upload flow)
-    let video_analysis_service =
-        match VideoAnalysisService::new(db_pool.clone(), s3_config.clone()).await {
-            Ok(svc) => svc,
-            Err(e) => {
-                eprintln!("Failed to create video analysis service: {e}");
-                std::process::exit(1);
-            }
-        };
-
-    log::info!("✅ Video analysis service initialized");
+    log::info!("Video analysis service initialized");
 
     (config, s3_config, video_analysis_service)
 }
@@ -57,11 +41,11 @@ async fn main() -> std::io::Result<()> {
     let bind_address = format!("{}:{}", config.server_host, config.server_port);
     let full_url = format!("http://{}", bind_address);
 
-    log::info!("🚀 Server is running");
-    log::info!("📍 Full URL: {}", full_url);
-    log::info!("🔗 Health Check: {}/health", full_url);
-    log::info!("🪣 S3 Bucket: {}", s3_config.bucket_name);
-    log::info!("🌍 S3 Region: {}", s3_config.region);
+    log::info!("Server is running");
+    log::info!("Full URL: {}", full_url);
+    log::info!("Health Check: {}/health", full_url);
+    log::info!("S3 Bucket: {}", s3_config.bucket_name);
+    log::info!("S3 Region: {}", s3_config.region);
 
     let video_analysis_service = web::Data::new(video_analysis_service);
 
@@ -96,7 +80,7 @@ async fn main() -> std::io::Result<()> {
                             web::get().to(handler::video_analysis::get_all_videos),
                         )
                         .route(
-                            "/videos/{video_id}",
+                            "/videos",
                             web::delete().to(handler::video_analysis::delete_video_by_id),
                         ),
                 ),

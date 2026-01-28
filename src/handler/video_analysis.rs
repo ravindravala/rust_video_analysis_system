@@ -1,5 +1,5 @@
 use actix_web::{HttpResponse, Result, web};
-use uuid::Uuid;
+use serde::Deserialize;
 use validator::Validate;
 
 use crate::{
@@ -27,7 +27,7 @@ pub async fn init_video_uploads(
     )))
 }
 
-/// List all videos (with fresh presigned URLs each call).
+/// List all videos directly from S3 (with fresh presigned URLs each call).
 /// GET /api/video_analysis/videos
 pub async fn get_all_videos(
     video_analysis_service: web::Data<VideoAnalysisService>,
@@ -40,14 +40,19 @@ pub async fn get_all_videos(
     )))
 }
 
-/// Delete a video by ID (DB + S3).
-/// DELETE /api/video_analysis/videos/{video_id}
+#[derive(Debug, Deserialize)]
+pub struct DeleteVideoQuery {
+    pub s3_key: String,
+}
+
+/// Delete a video by S3 key.
+/// DELETE /api/video_analysis/videos?s3_key=video-analysis/raw/xxx.mp4
 pub async fn delete_video_by_id(
     video_analysis_service: web::Data<VideoAnalysisService>,
-    video_id: web::Path<Uuid>,
+    query: web::Query<DeleteVideoQuery>,
 ) -> Result<HttpResponse, AppError> {
     let deleted = video_analysis_service
-        .delete_video(video_id.into_inner())
+        .delete_video(&query.s3_key)
         .await?;
 
     Ok(HttpResponse::Ok().json(ApiResponse::success(
